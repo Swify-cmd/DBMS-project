@@ -1,0 +1,270 @@
+SET SERVEROUTPUT ON;
+
+drop sequence booking_seq;
+drop sequence message_seq;
+create sequence booking_seq start with 213248;
+create sequence message_seq start with 5;
+
+-- Feature 5
+
+CREATE OR REPLACE PROCEDURE book_seats ( p_passenger_id IN NUMBER, p_flight_number IN VARCHAR, p_num_of_seats IN NUMBER )
+	
+AS
+	v_seats_available flights.seats_available%TYPE;
+	v_price_per_seat flights.price_per_seat%TYPE;
+	v_booking_id booking.booking_id%TYPE;
+	v_message_id messages.message_id%TYPE;
+
+BEGIN
+	SELECT seats_available, price_per_seat INTO v_seats_available, v_price_per_seat
+	FROM flights
+	WHERE flight_number = p_flight_number;
+	
+	IF v_seats_available < p_num_of_seats THEN
+		raise_application_error(-20002, 'Not enough seats');
+	END IF;
+	
+	SAVEPOINT before_booking;
+	
+	BEGIN
+		SELECT booking_seq.nextval INTO v_booking_id FROM dual;
+		SELECT message_seq.nextval INTO v_message_id FROM dual;
+		
+		INSERT INTO booking
+		VALUES ( v_booking_id, p_passenger_id, p_flight_number, p_num_of_seats, sysdate, v_price_per_seat * p_num_of_seats, 'Reserved');
+		
+		UPDATE flights
+		SET seats_available = seats_available - p_num_of_seats
+		WHERE flight_number = p_flight_number;
+		
+		INSERT INTO messages
+		VALUES ( v_message_id, p_passenger_id, 'Booking ' || v_booking_id || ' created. Price: ' || v_price_per_seat * p_num_of_seats, sysdate);
+		
+		COMMIT;
+		dbms_output.put_line('Booking ' || v_booking_id || ' created.');
+	EXCEPTION
+		WHEN OTHERS THEN
+			ROLLBACK TO before_booking;
+			raise_application_error(-20003, 'Booking failed.');
+	END;
+EXCEPTION
+	WHEN no_data_found THEN
+		raise_application_error(-20001, 'Flight not found');
+END;
+/
+show errors;
+
+
+
+-- Feature 6
+
+CREATE OR REPLACE PROCEDURE pay_booking (
+    p_booking_id IN NUMBER,
+    p_amount     IN NUMBER,
+    p_method     IN VARCHAR2
+) IS
+    v_total_amount booking.total_amount%TYPE;
+    v_status       booking.status%TYPE;
+    v_passenger_id booking.passenger_id%TYPE;
+    v_payment_id   payment.Payment_ID%TYPE;
+    v_message_id   messages.message_id%TYPE;
+BEGIN
+    BEGIN
+        SELECT total_amount, status, passenger_id
+        INTO v_total_amount, v_status, v_passenger_id
+        FROM booking
+        WHERE booking_id = p_booking_id;
+    EXCEPTION
+        WHEN NO_DATA_FOUND THEN
+            DBMS_OUTPUT.PUT_LINE('Error: Booking ID ' || p_booking_id || ' does not exist.');
+            RETURN;
+    END;
+
+    IF v_status = 'Cancelled' THEN
+        DBMS_OUTPUT.PUT_LINE('Error: Cannot pay for a cancelled booking.');
+        RETURN;
+    ELSIF v_status = 'Confirmed' THEN
+        DBMS_OUTPUT.PUT_LINE('Error: Booking ' || p_booking_id || ' is already confirmed.');
+        RETURN;
+    ELSIF p_amount != v_total_amount THEN
+        DBMS_OUTPUT.PUT_LINE('Error: Amount must equal ' || v_total_amount);
+        RETURN;
+    END IF;
+
+    SELECT NVL(MAX(Payment_ID), 0) + 1 INTO v_payment_id FROM payment;
+    SELECT NVL(MAX(message_id), 0) + 1 INTO v_message_id FROM messages;
+
+    INSERT INTO payment (Payment_ID, booking_id, amount, method)
+    VALUES (v_payment_id, p_booking_id, p_amount, p_method);
+
+    UPDATE booking
+    SET status = 'Confirmed'
+    WHERE booking_id = p_booking_id;
+
+    INSERT INTO messages (message_id, passenger_id, message_text, message_date)
+    VALUES (
+        v_message_id,
+        v_passenger_id,
+        'Payment of ' || p_amount || ' was received for booking ' || p_booking_id || ' via ' || p_method || '.',
+        SYSDATE
+    );
+
+    COMMIT;
+    DBMS_OUTPUT.PUT_LINE('Success: Payment received and booking ' || p_booking_id || ' is now Confirmed.');
+END;
+/
+
+
+
+-- Feature 7
+
+CREATE OR REPLACE PROCEDURE cancel_booking ( p_booking_id IN NUMBER, p_cancel_date IN DATE)
+
+AS
+	v_flight_number booking.flight_number%TYPE;
+	v_passenger_id booking.passenger_id%TYPE;
+	v_num_of_seats booking.num_of_seats_booked%TYPE;
+	v_status booking.status%TYPE;
+	v_departure_time flights.departure_datetime%TYPE;
+	v_paid NUMBER;
+	v_refund NUMBER;
+	v_message_id messages.message_id%TYPE;
+	
+BEGIN
+	SELECT b.flight_number, b.passenger_id, b.num_of_seats_booked, b.status, f.departure_datetime
+	INTO v_flight_number, v_passenger_id, v_num_of_seats, v_status, v_departure_time
+	FROM booking b, flights f
+	WHERE b.flight_number = f.flight_number AND b.booking_id = p_booking_id;
+	
+	IF v_status = 'Cancelled' THEN
+		dbms_output.put_line('Booking is already cancelled');
+	ELSE
+		SELECT sum(amount) into v_paid FROM payment WHERE booking_id = p_booking_id;
+		
+		IF v_paid IS NULL THEN
+			v_refund := 0;
+		ELSIF p_cancel_date + INTERVAL '24' HOUR < v_departure_time THEN
+			v_refund := v_paid;
+		ELSE
+			v_refund := v_paid / 2;
+		END IF;
+		
+		UPDATE booking SET status = 'Cancelled' WHERE booking_id = p_booking_id;
+		
+		UPDATE flights SET seats_available = seats_available + v_num_of_seats
+		WHERE flight_number = v_flight_number;
+		
+		SELECT message_seq.nextval INTO v_message_id FROM dual;
+		INSERT INTO messages
+		VALUES ( v_message_id, v_passenger_id, 'Booking ' || p_booking_id || ' cancelled. Refunded: ' || v_refund, sysdate);
+		
+		COMMIT;
+		dbms_output.put_line('Booking cancelled. Refunded: ' || v_refund);
+	END IF;
+EXCEPTION
+	WHEN no_data_found THEN
+		dbms_output.put_line('No booking found');
+END;
+/
+show errors;
+
+
+
+-- Feature 8: Flight report
+
+CREATE OR REPLACE PROCEDURE flight_report (
+    p_flight_number IN VARCHAR2
+) IS
+    v_flight_check    NUMBER;
+    v_confirmed_seats NUMBER := 0;
+    v_total_revenue   NUMBER := 0;
+
+    CURSOR c_bookings IS
+        SELECT p.Fname, b.num_of_seats_booked, b.status, b.total_amount
+        FROM booking b
+        JOIN passengers p ON b.passenger_id = p.passenger_id
+        WHERE b.flight_number = p_flight_number;
+BEGIN
+    SELECT COUNT(*) INTO v_flight_check
+    FROM flights
+    WHERE flight_number = p_flight_number;
+
+    IF v_flight_check = 0 THEN
+        DBMS_OUTPUT.PUT_LINE('Error: Flight ' || p_flight_number || ' does not exist.');
+        RETURN;
+    END IF;
+
+    DBMS_OUTPUT.PUT_LINE('--- Report for Flight ' || p_flight_number || ' ---');
+
+    FOR rec IN c_bookings LOOP
+        DBMS_OUTPUT.PUT_LINE('Passenger: ' || rec.Fname ||
+                             ' | Seats: ' || rec.num_of_seats_booked ||
+                             ' | Status: ' || rec.status);
+        IF rec.status = 'Confirmed' THEN
+            v_confirmed_seats := v_confirmed_seats + rec.num_of_seats_booked;
+            v_total_revenue   := v_total_revenue + rec.total_amount;
+        END IF;
+    END LOOP;
+
+    DBMS_OUTPUT.PUT_LINE('-----------------------------------');
+    DBMS_OUTPUT.PUT_LINE('Confirmed Passengers (Seats): ' || v_confirmed_seats);
+    DBMS_OUTPUT.PUT_LINE('Total Revenue: ' || v_total_revenue);
+END;
+/
+
+
+-- Feature 9: Passenger spending function
+
+CREATE OR REPLACE FUNCTION get_passenger_spending (
+    p_passenger_id IN NUMBER
+) RETURN NUMBER IS
+    v_exists      NUMBER;
+    v_total_spent NUMBER := 0;
+BEGIN
+    SELECT COUNT(*) INTO v_exists
+    FROM passengers
+    WHERE passenger_id = p_passenger_id;
+
+    IF v_exists = 0 THEN
+        DBMS_OUTPUT.PUT_LINE('Warning: Passenger ID ' || p_passenger_id || ' does not exist.');
+        RETURN -1;
+    END IF;
+
+    SELECT NVL(SUM(pay.amount), 0)
+    INTO v_total_spent
+    FROM payment pay
+    JOIN booking b ON pay.booking_id = b.booking_id
+    WHERE b.passenger_id = p_passenger_id;
+
+    RETURN v_total_spent;
+END;
+/
+
+
+
+
+--Test Feature 6 
+EXEC pay_booking(999999, 350, 'cash');
+EXEC pay_booking(213246, 1200, 'credit card');
+EXEC pay_booking(213243, 100, 'cash');
+EXEC pay_booking(213243, 350, 'credit card');
+
+--Test Feature 8
+EXEC flight_report('F101');
+EXEC flight_report('F999');
+
+--Test Feature 9 from a SELECT statement
+SELECT passenger_id, Fname, get_passenger_spending(passenger_id) AS total_spent
+FROM passengers;
+
+--Test Feature 9 from an Anonymous Block
+DECLARE
+    v_spent NUMBER;
+BEGIN
+    v_spent := get_passenger_spending(174768);
+    DBMS_OUTPUT.PUT_LINE('Total spent by passenger 174768: ' || v_spent);
+
+    v_spent := get_passenger_spending(999999);
+    DBMS_OUTPUT.PUT_LINE('Result for non-existent passenger: ' || v_spent);
+END;
+/

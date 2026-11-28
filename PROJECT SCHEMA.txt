@@ -1,0 +1,101 @@
+CREATE TABLE passengers (
+passenger_id NUMBER ,
+Fname  VARCHAR2(100) NOT NULL,
+phone   VARCHAR2(20),
+email   VARCHAR2(100) NOT NULL,
+password VARCHAR2(50) NOT NULL,
+CONSTRAINT pk_passenger PRIMARY KEY (passenger_id),
+CONSTRAINT uq_passenger_email UNIQUE (EMAIL)
+);
+
+CREATE TABLE flights (
+flight_number VARCHAR2(20) PRIMARY KEY,
+origin_city VARCHAR2(50) NOT NULL,
+destination_city VARCHAR2(50) NOT NULL,
+departure_datetime DATE NOT NULL,
+arrival_datetime DATE NOT NULL,
+total_seats NUMBER NOT NULL,
+seats_available NUMBER NOT NULL,
+price_per_seat NUMBER(10,2) NOT NULL
+);
+
+create table booking (
+booking_id number,
+passenger_id number,
+flight_number varchar2(20),
+num_of_seats_booked number,
+booking_date DATE,
+total_amount number(10, 2),
+status varchar2(50) check (status in ('Reserved', 'Confirmed', 'Cancelled')),
+primary key (booking_id),
+foreign key (passenger_id) references passengers(passenger_id),
+foreign key (flight_number) references flights(flight_number)
+);
+
+
+
+CREATE TABLE payment(
+ Payment_ID      NUMBER      PRIMARY KEY,
+ booking_id      NUMBER,
+ amount          NUMBER      NOT NULL,
+ method          VARCHAR2(30),
+ PayDate         TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_payment_booking FOREIGN KEY (booking_id) REFERENCES booking(booking_id)
+);
+
+
+create table messages (
+    message_id number,
+    passenger_id number not null,
+    message_text varchar2(500) not null,
+    message_date date not null,
+    primary key (message_id),
+    foreign key (passenger_id) references passengers(passenger_id)
+);
+
+-- Sample Data
+INSERT INTO passengers VALUES (174768, 'Haitham Ahmed', '0501234567', 'haitham@mail.com', 'pass123');
+INSERT INTO passengers VALUES (189595, 'Mohamed Khalid', '0507654321', 'mohamed@mail.com', 'pass456');
+INSERT INTO passengers VALUES (197384, 'Abdullah ali', '0587393964', 'abdullah@mail.com', 'pass923');
+INSERT INTO passengers VALUES (168399, 'Fawaz saleh', '0508493093', 'fawaz@mail.com', 'pass638');
+INSERT INTO passengers VALUES (154744, 'Waleed abdullah', '0569384374', 'waleed@mail.com', 'pass537');
+
+
+
+INSERT INTO flights VALUES ('F101', 'Jeddah', 'Riyadh', TO_DATE('2026-11-01 08:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-11-01 10:00', 'YYYY-MM-DD HH24:MI'), 180, 150, 350);
+
+INSERT INTO flights VALUES ('F102', 'Riyadh', 'Dubai', TO_DATE('2026-11-02 09:30', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-11-02 11:30', 'YYYY-MM-DD HH24:MI'), 200, 175, 600);
+
+INSERT INTO flights VALUES ('F103', 'Jeddah', 'Cairo', TO_DATE('2026-11-03 14:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-11-03 16:30', 'YYYY-MM-DD HH24:MI'), 160, 120, 750);
+
+INSERT INTO flights VALUES ('F104', 'Dammam', 'Jeddah', TO_DATE('2026-11-04 07:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-11-04 09:15', 'YYYY-MM-DD HH24:MI'), 180, 140, 400);
+
+INSERT INTO flights VALUES ('F105', 'Medina', 'Riyadh', TO_DATE('2026-11-05 18:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-11-05 19:30', 'YYYY-MM-DD HH24:MI'), 150, 100, 300);
+
+
+
+INSERT INTO booking VALUES(213243, 174768, 'F101', 1, DATE '2026-10-15', 350, 'Reserved');
+INSERT INTO booking VALUES(213244, 189595, 'F102', 2, DATE '2026-10-17', 1200, 'Confirmed');
+INSERT INTO booking VALUES(213245, 197384, 'F103', 4, DATE '2026-10-20', 3000, 'Reserved');
+INSERT INTO booking VALUES(213246, 168399, 'F104', 3, DATE '2026-10-22', 1200, 'Cancelled');
+INSERT INTO booking VALUES(213247, 154744, 'F105', 1, DATE '2026-10-25', 300, 'Reserved');
+
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (132142, 213243, 33.22, 'credit card');
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647583, 213244, 37.22, 'cash');
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647522, 213245, 38.32, 'cash');
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647511, 213246, 38.39, 'credit card');
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647521, 213247, 38.39, 'cash');
+
+
+
+insert into messages values (1, 174768, 'Flight booking inquiry', '2026-11-01');
+
+insert into messages values (2, 189595, 'Request to change flight date', '2026-11-02');
+
+insert into messages values (3, 197384, 'Payment confirmation request', '2026-11-03');
+
+insert into messages values (4, 168399, 'Flight cancellation request', '2026-11-04');
+
+insert into messages values (5, 154744, 'Request for booking details', '2026-11-05');
+
+
