@@ -5,6 +5,72 @@ drop sequence message_seq;
 create sequence booking_seq start with 213248;
 create sequence message_seq start with 5;
 
+-- Feature 3: 
+
+Read messages
+CREATE OR REPLACE PROCEDURE read_messages (
+    p_passenger_id IN NUMBER,
+    p_start_date IN DATE
+)
+IS
+    v_found BOOLEAN := FALSE;
+    CURSOR c_messages IS
+        SELECT message_text, message_date
+        FROM messages
+        WHERE passenger_id = p_passenger_id
+        AND message_date >= p_start_date
+        ORDER BY message_date;
+BEGIN
+    FOR rec IN c_messages LOOP
+        v_found := TRUE;
+        DBMS_OUTPUT.PUT_LINE(
+            'Date: ' || TO_CHAR(rec.message_date, 'YYYY-MM-DD') ||
+            ' | Message: ' || rec.message_text
+        );
+    END LOOP;
+    IF NOT v_found THEN
+        DBMS_OUTPUT.PUT_LINE('No messages found');
+    END IF;
+END;
+/
+SHOW ERRORS;
+
+-- Feature 4: 
+
+Search for flights
+CREATE OR REPLACE PROCEDURE search_flights (
+    p_origin IN VARCHAR2,
+    p_destination IN VARCHAR2,
+    p_travel_date IN DATE
+)
+IS
+    v_found BOOLEAN := FALSE;
+    CURSOR c_flights IS
+        SELECT flight_number, departure_datetime,
+               arrival_datetime, seats_available, price_per_seat
+        FROM flights
+        WHERE origin_city = p_origin
+        AND destination_city = p_destination
+        AND TRUNC(departure_datetime) = TRUNC(p_travel_date)
+        ORDER BY departure_datetime;
+BEGIN
+    FOR rec IN c_flights LOOP
+        v_found := TRUE;
+        DBMS_OUTPUT.PUT_LINE(
+            'Flight Number: ' || rec.flight_number ||
+            ' | Departure: ' || TO_CHAR(rec.departure_datetime, 'HH24:MI') ||
+            ' | Arrival: ' || TO_CHAR(rec.arrival_datetime, 'HH24:MI') ||
+            ' | Seats Available: ' || rec.seats_available ||
+            ' | Price: ' || rec.price_per_seat
+        );
+    END LOOP;
+    IF NOT v_found THEN
+        DBMS_OUTPUT.PUT_LINE('No flights found');
+    END IF;
+END;
+/
+SHOW ERRORS;
+
 -- Feature 5
 
 CREATE OR REPLACE PROCEDURE book_seats ( p_passenger_id IN NUMBER, p_flight_number IN VARCHAR, p_num_of_seats IN NUMBER )
