@@ -5,6 +5,98 @@ drop sequence message_seq;
 create sequence booking_seq start with 213248;
 create sequence message_seq start with 5;
 
+-- Feature 1: Passenger bookings report
+
+CREATE OR REPLACE PROCEDURE passenger_bookings (
+    p_passenger_id IN NUMBER
+) IS
+    v_fname       passengers.Fname%TYPE;
+    v_count       NUMBER := 0;
+
+    CURSOR c_bookings IS
+        SELECT booking_id, flight_number, num_of_seats_booked, total_amount, status
+        FROM booking
+        WHERE passenger_id = p_passenger_id
+        ORDER BY booking_id;
+BEGIN
+    -- Check that the passenger exists
+    BEGIN
+        SELECT Fname INTO v_fname
+        FROM passengers
+        WHERE passenger_id = p_passenger_id;
+    EXCEPTION
+        WHEN NO_DATA_FOUND THEN
+            DBMS_OUTPUT.PUT_LINE('Error: Passenger ID ' || p_passenger_id || ' does not exist.');
+            RETURN;
+    END;
+
+    DBMS_OUTPUT.PUT_LINE('--- Bookings for passenger ' || v_fname || ' (' || p_passenger_id || ') ---');
+
+    -- Print every booking of this passenger
+    FOR rec IN c_bookings LOOP
+        v_count := v_count + 1;
+        DBMS_OUTPUT.PUT_LINE('Booking: ' || rec.booking_id ||
+                             ' | Flight: ' || rec.flight_number ||
+                             ' | Seats: ' || rec.num_of_seats_booked ||
+                             ' | Amount: ' || rec.total_amount ||
+                             ' | Status: ' || rec.status);
+    END LOOP;
+
+    IF v_count = 0 THEN
+        DBMS_OUTPUT.PUT_LINE('This passenger has no bookings.');
+    ELSE
+        DBMS_OUTPUT.PUT_LINE('Total bookings: ' || v_count);
+    END IF;
+END;
+/
+show errors;
+
+
+
+-- Feature 2: Passenger messages report
+
+CREATE OR REPLACE PROCEDURE passenger_messages (
+    p_passenger_id IN NUMBER
+) IS
+    v_fname passengers.Fname%TYPE;
+    v_count NUMBER := 0;
+
+    CURSOR c_messages IS
+        SELECT message_id, message_text, message_date
+        FROM messages
+        WHERE passenger_id = p_passenger_id
+        ORDER BY message_date, message_id;
+BEGIN
+    -- Check that the passenger exists
+    BEGIN
+        SELECT Fname INTO v_fname
+        FROM passengers
+        WHERE passenger_id = p_passenger_id;
+    EXCEPTION
+        WHEN NO_DATA_FOUND THEN
+            DBMS_OUTPUT.PUT_LINE('Error: Passenger ID ' || p_passenger_id || ' does not exist.');
+            RETURN;
+    END;
+
+    DBMS_OUTPUT.PUT_LINE('--- Messages for passenger ' || v_fname || ' (' || p_passenger_id || ') ---');
+
+    -- Print every message sent to this passenger
+    FOR rec IN c_messages LOOP
+        v_count := v_count + 1;
+        DBMS_OUTPUT.PUT_LINE('[' || TO_CHAR(rec.message_date, 'YYYY-MM-DD') || '] #' ||
+                             rec.message_id || ': ' || rec.message_text);
+    END LOOP;
+
+    IF v_count = 0 THEN
+        DBMS_OUTPUT.PUT_LINE('This passenger has no messages.');
+    ELSE
+        DBMS_OUTPUT.PUT_LINE('Total messages: ' || v_count);
+    END IF;
+END;
+/
+show errors;
+
+
 -- Feature 3: 
 
 Read messages
