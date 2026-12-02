@@ -427,4 +427,47 @@ BEGIN
 END;
 /
 
+--feature 10
+
+CREATE OR REPLACE FUNCTION get_busiest_route
+RETURN VARCHAR2 IS
+    v_origin        flights.origin_city%TYPE;
+    v_destination   flights.destination_city%TYPE;
+    v_booking_count NUMBER;
+    v_result        VARCHAR2(200);
+BEGIN
+    SELECT f.origin_city, f.destination_city, COUNT(b.booking_id)
+    INTO v_origin, v_destination, v_booking_count
+    FROM flights f
+    JOIN booking b ON f.flight_number = b.flight_number
+    WHERE b.status != 'Cancelled'
+    GROUP BY f.origin_city, f.destination_city
+    ORDER BY COUNT(b.booking_id) DESC
+    FETCH FIRST 1 ROW ONLY;
+
+    v_result := v_origin || ' to ' || v_destination;
+
+    DBMS_OUTPUT.PUT_LINE('Busiest Route: ' || v_result || ' (' || v_booking_count || ' bookings)');
+
+    RETURN v_result;
+EXCEPTION
+    WHEN NO_DATA_FOUND THEN
+        DBMS_OUTPUT.PUT_LINE('No active bookings found.');
+        RETURN 'None';
+END;
+/
+
+--test function 10
+SET SERVEROUTPUT ON;
+
+DECLARE
+    v_top_route VARCHAR2(200);
+BEGIN
+    v_top_route := get_busiest_route();
+    DBMS_OUTPUT.PUT_LINE('Returned value: ' || v_top_route);
+END;
+/
+
+SELECT get_busiest_route() AS busiest_route FROM DUAL;
+
 --trigger
