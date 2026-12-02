@@ -471,3 +471,100 @@ END;
 SELECT get_busiest_route() AS busiest_route FROM DUAL;
 
 --trigger
+CREATE TRIGGER trg_booking_seats
+BEFORE INSERT OR UPDATE OF num_of_seats_booked, status, flight_number OR DELETE
+ON booking
+FOR EACH ROW
+DECLARE
+    v_avail_seats flights.seats_available%TYPE;
+    v_old_active  NUMBER := 0;
+    v_new_active  NUMBER := 0;
+    v_delta       NUMBER := 0;
+BEGIN
+    IF INSERTING OR UPDATING THEN
+        IF :NEW.status != 'Cancelled' THEN
+            v_new_active := NVL(:NEW.num_of_seats_booked, 0);
+        END IF;
+    END IF;
+
+    IF UPDATING OR DELETING THEN
+        IF :OLD.status != 'Cancelled' THEN
+            v_old_active := NVL(:OLD.num_of_seats_booked, 0);
+        END IF;
+    END IF;
+
+    IF INSERTING THEN
+        v_delta := v_new_active;
+        IF v_delta > 0 THEN
+            SELECT seats_available INTO v_avail_seats
+            FROM flights
+            WHERE flight_number = :NEW.flight_number;
+
+            IF v_avail_seats < v_delta THEN
+                RAISE_APPLICATION_ERROR(-20010, 'Not enough available seats on flight ' || :NEW.flight_number);
+            END IF;
+
+            UPDATE flights
+            SET seats_available = seats_available - v_delta
+            WHERE flight_number = :NEW.flight_number;
+        END IF;
+
+    ELSIF DELETING THEN
+        v_delta := v_old_active;
+        IF v_delta > 0 THEN
+            UPDATE flights
+            SET seats_available = seats_available + v_delta
+            WHERE flight_number = :OLD.flight_number;
+        END IF;
+
+    ELSIF UPDATING THEN
+        IF :OLD.flight_number = :NEW.flight_number THEN
+            v_delta := v_new_active - v_old_active;
+
+            IF v_delta > 0 THEN
+                SELECT seats_available INTO v_avail_seats
+                FROM flights
+                WHERE flight_number = :NEW.flight_number;
+
+                IF v_avail_seats < v_delta THEN
+                    RAISE_APPLICATION_ERROR(-20011, 'Not enough available seats for update on flight ' || :NEW.flight_number);
+                END IF;
+
+                UPDATE flights
+                SET seats_available = seats_available - v_delta
+                WHERE flight_number = :NEW.flight_number;
+
+            ELSIF v_delta < 0 THEN
+                UPDATE flights
+                SET seats_available = seats_available + ABS(v_delta)
+                WHERE flight_number = :NEW.flight_number;
+            END IF;
+        ELSE
+            IF v_old_active > 0 THEN
+                UPDATE flights
+                SET seats_available = seats_available + v_old_active
+                WHERE flight_number = :OLD.flight_number;
+            END IF;
+
+            IF v_new_active > 0 THEN
+                SELECT seats_available INTO v_avail_seats
+                FROM flights
+                WHERE flight_number = :NEW.flight_number;
+
+                IF v_avail_seats < v_new_active THEN
+                    RAISE_APPLICATION_ERROR(-20012, 'Not enough available seats on new flight ' || :NEW.flight_number);
+                END IF;
+
+                UPDATE flights
+                SET seats_available = seats_available - v_new_active
+                WHERE flight_number = :NEW.flight_number;
+            END IF;
+        END IF;
+    END IF;
+END;
+/
+
+--test trigger in a bad insert
+
+INSERT INTO booking ( booking_id, passenger_id, flight_number, num_of_seats_booked, booking_date, total_amount, status) VALUES (900099, 189595, 'F102', 500, SYSDATE, 300000, 'Reserved');
+
