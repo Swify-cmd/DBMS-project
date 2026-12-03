@@ -3,6 +3,7 @@ SET SERVEROUTPUT ON;
 
 create sequence booking_seq start with 213248;
 create sequence message_seq start with 6;
+CREATE SEQUENCE payment_seq START WITH 647584;
 
 
 -- Feature 1: Passenger bookings report
