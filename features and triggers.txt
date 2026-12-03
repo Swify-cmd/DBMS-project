@@ -189,6 +189,8 @@ BEGIN
 	IF v_seats_available < p_num_of_seats THEN
 		raise_application_error(-20002, 'Not enough seats');
 	END IF;
+	IF p_num_of_seats <= 0 THEN
+		raise_application_error(-20003, 'Number must be greater than zero');
 	
 	SAVEPOINT before_booking;
 	
@@ -211,7 +213,7 @@ BEGIN
 	EXCEPTION
 		WHEN OTHERS THEN
 			ROLLBACK TO before_booking;
-			raise_application_error(-20003, 'Booking failed.');
+			raise_application_error(-20004, 'Booking failed.');
 	END;
 EXCEPTION
 	WHEN no_data_found THEN
