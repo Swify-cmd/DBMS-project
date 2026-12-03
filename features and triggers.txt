@@ -443,11 +443,21 @@ END;
 /
 
 
+--Test Feature 5
+EXEC book_seats(174768, 'F01', 2)
+EXEC book_seats(174768, 'F101', 500)
+
+
 --Test Feature 6 
 EXEC pay_booking(999999, 350, 'cash');
 EXEC pay_booking(213246, 1200, 'credit card');
 EXEC pay_booking(213243, 100, 'cash');
 EXEC pay_booking(213243, 350, 'credit card');
+
+
+--Test Feature 7
+EXEC cancel_booking(213243, '2026-10-31 09:00')
+EXEC cancel_booking(213243, '2026-11-01 00:00')
 
 
 --Test Feature 8
