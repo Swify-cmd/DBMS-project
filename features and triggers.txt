@@ -4,7 +4,7 @@ SET SERVEROUTPUT ON;
 drop sequence booking_seq;
 drop sequence message_seq;
 create sequence booking_seq start with 213248;
-create sequence message_seq start with 5;
+create sequence message_seq start with 6;
 
 
 -- Feature 1: Passenger bookings report
