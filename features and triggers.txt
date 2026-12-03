@@ -191,7 +191,8 @@ BEGIN
 	END IF;
 	IF p_num_of_seats <= 0 THEN
 		raise_application_error(-20003, 'Number must be greater than zero');
-	
+	END IF;
+
 	SAVEPOINT before_booking;
 	
 	BEGIN
