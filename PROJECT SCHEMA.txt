@@ -1,8 +1,8 @@
-DROP TABLE passengers;
-DROP TABLE flights;
-DROP TABLE booking;
-DROP TABLE payment;
 DROP TABLE messages;
+DROP TABLE payment;
+DROP TABLE booking;
+DROP TABLE flights;
+DROP TABLE passengers;
 
 
 CREATE TABLE passengers (
@@ -45,7 +45,7 @@ foreign key (flight_number) references flights(flight_number)
 CREATE TABLE payment(
  Payment_ID      NUMBER      PRIMARY KEY,
  booking_id      NUMBER,
- amount          NUMBER      NOT NULL,
+ amount          NUMBER(10,2),
  method          VARCHAR2(30),
  PayDate         TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
  CONSTRAINT fk_payment_booking FOREIGN KEY (booking_id) REFERENCES booking(booking_id)
