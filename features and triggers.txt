@@ -1,8 +1,6 @@
 SET SERVEROUTPUT ON;
 
 
-drop sequence booking_seq;
-drop sequence message_seq;
 create sequence booking_seq start with 213248;
 create sequence message_seq start with 6;
 
@@ -173,7 +171,7 @@ SHOW ERRORS;
 -- Feature 5
 
 
-CREATE OR REPLACE PROCEDURE book_seats ( p_passenger_id IN NUMBER, p_flight_number IN VARCHAR, p_num_of_seats IN NUMBER ) 
+CREATE OR REPLACE PROCEDURE book_seats ( p_passenger_id IN passengers.passenger_id%TYPE, p_flight_number IN flights.flight_number%TYPE, p_num_of_seats IN booking.num_of_seats_booked%TYPE ) 
 
 	-- Create procedure with valid parameters
 AS
@@ -462,8 +460,8 @@ END;
 
 
 --Test Feature 5
-EXEC book_seats(174768, 'F01', 2)
-EXEC book_seats(174768, 'F101', 500)
+EXEC book_seats(174768, 'F101', 2);
+EXEC book_seats(174768, 'F101', 500);
 
 
 --Test Feature 6 
@@ -474,9 +472,9 @@ EXEC pay_booking(213243, 350, 'credit card');
 
 
 --Test Feature 7
-EXEC cancel_booking(213243, '2026-10-31 09:00')
-EXEC cancel_booking(213243, '2026-11-01 00:00')
-
+EXEC cancel_booking(213243, TO_DATE('2026-10-31 09:00', 'YYYY-MM-DD HH24:MI'));
+EXEC cancel_booking(213244, TO_DATE('2026-11-01 00:00', 'YYYY-MM-DD HH24:MI'));
+EXEC cancel_booking(213245, TO_DATE('2026-11-01 00:00', 'YYYY-MM-DD HH24:MI'));
 
 --Test Feature 8
 EXEC flight_report('F101');
