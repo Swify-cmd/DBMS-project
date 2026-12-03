@@ -98,8 +98,7 @@ END;
 /
 show errors;
 
-
--- Feature 3: 
+-- Feature 3:
 
 
 Read messages
@@ -109,6 +108,9 @@ CREATE OR REPLACE PROCEDURE read_messages (
 )
 IS
     v_found BOOLEAN := FALSE;
+    v_exists NUMBER;
+
+    -- Cursor to retrieve messages ordered by date
     CURSOR c_messages IS
         SELECT message_text, message_date
         FROM messages
@@ -116,6 +118,17 @@ IS
         AND message_date >= p_start_date
         ORDER BY message_date;
 BEGIN
+    -- Check if the passenger exists
+    SELECT COUNT(*) INTO v_exists
+    FROM passengers
+    WHERE passenger_id = p_passenger_id;
+
+    IF v_exists = 0 THEN
+        DBMS_OUTPUT.PUT_LINE('Passenger not found');
+        RETURN;
+    END IF;
+
+    -- Display matching messages
     FOR rec IN c_messages LOOP
         v_found := TRUE;
         DBMS_OUTPUT.PUT_LINE(
@@ -123,6 +136,7 @@ BEGIN
             ' | Message: ' || rec.message_text
         );
     END LOOP;
+
     IF NOT v_found THEN
         DBMS_OUTPUT.PUT_LINE('No messages found');
     END IF;
@@ -131,10 +145,10 @@ END;
 SHOW ERRORS;
 
 
--- Feature 4: 
-
+-- Feature 4
 
 Search for flights
+
 CREATE OR REPLACE PROCEDURE search_flights (
     p_origin IN VARCHAR2,
     p_destination IN VARCHAR2,
@@ -142,33 +156,41 @@ CREATE OR REPLACE PROCEDURE search_flights (
 )
 IS
     v_found BOOLEAN := FALSE;
+
+    -- Cursor to retrieve flights by route and date
     CURSOR c_flights IS
         SELECT flight_number, departure_datetime,
-               arrival_datetime, seats_available, price_per_seat
+               arrival_datetime, seats_available,
+               price_per_seat
         FROM flights
         WHERE origin_city = p_origin
         AND destination_city = p_destination
         AND TRUNC(departure_datetime) = TRUNC(p_travel_date)
         ORDER BY departure_datetime;
+
 BEGIN
+    -- Display matching flights
     FOR rec IN c_flights LOOP
         v_found := TRUE;
+
         DBMS_OUTPUT.PUT_LINE(
             'Flight Number: ' || rec.flight_number ||
-            ' | Departure: ' || TO_CHAR(rec.departure_datetime, 'HH24:MI') ||
-            ' | Arrival: ' || TO_CHAR(rec.arrival_datetime, 'HH24:MI') ||
+            ' | Departure: ' ||
+            TO_CHAR(rec.departure_datetime, 'HH24:MI') ||
+            ' | Arrival: ' ||
+            TO_CHAR(rec.arrival_datetime, 'HH24:MI') ||
             ' | Seats Available: ' || rec.seats_available ||
             ' | Price: ' || rec.price_per_seat
         );
     END LOOP;
+
+    -- Handle the case of no flights
     IF NOT v_found THEN
         DBMS_OUTPUT.PUT_LINE('No flights found');
     END IF;
 END;
 /
 SHOW ERRORS;
-
-
 -- Feature 5
 
 
