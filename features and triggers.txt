@@ -173,13 +173,16 @@ SHOW ERRORS;
 -- Feature 5
 
 
-CREATE OR REPLACE PROCEDURE book_seats ( p_passenger_id IN NUMBER, p_flight_number IN VARCHAR, p_num_of_seats IN NUMBER )
-	
+CREATE OR REPLACE PROCEDURE book_seats ( p_passenger_id IN NUMBER, p_flight_number IN VARCHAR, p_num_of_seats IN NUMBER ) 
+
+	-- Create procedure with valid parameters
 AS
 	v_seats_available flights.seats_available%TYPE;
 	v_price_per_seat flights.price_per_seat%TYPE;
 	v_booking_id booking.booking_id%TYPE;
 	v_message_id messages.message_id%TYPE;
+
+	-- Assign variables
 
 BEGIN
 	SELECT seats_available, price_per_seat INTO v_seats_available, v_price_per_seat
@@ -193,7 +196,11 @@ BEGIN
 		raise_application_error(-20003, 'Number must be greater than zero');
 	END IF;
 
+	-- Initialize the base of the procedure
+	
 	SAVEPOINT before_booking;
+
+	-- Savepoint in case of failures
 	
 	BEGIN
 		SELECT booking_seq.nextval INTO v_booking_id FROM dual;
@@ -211,6 +218,9 @@ BEGIN
 		
 		COMMIT;
 		dbms_output.put_line('Booking ' || v_booking_id || ' created.');
+
+	-- Procedure creates a new booking row, deducts number of seats booked from the seats available in the flight, and creates a new messages row confirming the booking
+
 	EXCEPTION
 		WHEN OTHERS THEN
 			ROLLBACK TO before_booking;
@@ -287,7 +297,7 @@ END;
 -- Feature 7
 
 
-CREATE OR REPLACE PROCEDURE cancel_booking ( p_booking_id IN NUMBER, p_cancel_date IN DATE)
+CREATE OR REPLACE PROCEDURE cancel_booking ( p_booking_id IN NUMBER, p_cancel_date IN DATE) -- Create procedure with valid parameters
 
 AS
 	v_flight_number booking.flight_number%TYPE;
@@ -298,7 +308,9 @@ AS
 	v_paid NUMBER;
 	v_refund NUMBER;
 	v_message_id messages.message_id%TYPE;
-	
+
+	-- Assign variables
+
 BEGIN
 	SELECT b.flight_number, b.passenger_id, b.num_of_seats_booked, b.status, f.departure_datetime
 	INTO v_flight_number, v_passenger_id, v_num_of_seats, v_status, v_departure_time
@@ -307,6 +319,9 @@ BEGIN
 	
 	IF v_status = 'Cancelled' THEN
 		dbms_output.put_line('Booking is already cancelled');
+
+	-- Check whether the booking is cancelled or not before changing anything
+
 	ELSE
 		SELECT sum(amount) into v_paid FROM payment WHERE booking_id = p_booking_id;
 		
@@ -330,6 +345,9 @@ BEGIN
 		COMMIT;
 		dbms_output.put_line('Booking cancelled. Refunded: ' || v_refund);
 	END IF;
+
+	-- Procedure checks the cancellation date and bases a refund amount on it
+
 EXCEPTION
 	WHEN no_data_found THEN
 		dbms_output.put_line('No booking found');
