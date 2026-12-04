@@ -1,7 +1,8 @@
 SET SERVEROUTPUT ON;
 
--- Sequence for new passenger IDs
-drop sequence passenger_seq;
+create sequence booking_seq start with 213248;
+create sequence message_seq start with 6;
+CREATE SEQUENCE payment_seq START WITH 647584;
 create sequence passenger_seq start with 198279;
 
 -- Feature 1: Passenger Registration
