@@ -17,7 +17,7 @@ CREATE OR REPLACE PROCEDURE register_passenger (
 ) IS
     v_count NUMBER;
     SELECT COUNT(*) INTO v_count FROM passengers WHERE LOWER(email) = LOWER(p_email);
-
+    BEGIN
     IF v_count > 0 THEN
         DBMS_OUTPUT.PUT_LINE('Error: Email ' || p_email || ' is already used.');
         p_new_id := NULL;
