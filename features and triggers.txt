@@ -559,13 +559,14 @@ EXEC book_seats(174768, 'F101', 500); -- Output: ORA-20002: Not enough seats.
 
 EXEC book_seats(174768, 'F999', 2); -- Output: ORA-20001: Flight not found.
 
-
+--Test Feature 6 valid
+EXEC pay_booking(213243, 350, 'card');
 --Test Feature 6 does not exist
-EXEC pay_booking(999999, 350, 'cash');
+EXEC pay_booking(134321, 350, 'cash');
 --Test Feature 6 cannot pay for cancelled booking
 EXEC pay_booking(213246, 1200, 'credit card');
 --Test Feature 6 already confirmed
-EXEC pay_booking(213243, 100, 'cash');
+EXEC pay_booking(213243, 1200, 'cash');
 
 
 --Test Feature 7
