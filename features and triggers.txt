@@ -98,10 +98,7 @@ END;
 /
 show errors;
 
--- Feature 3:
-
-
-Read messages
+-- Feature 3: Read messages
 CREATE OR REPLACE PROCEDURE read_messages (
     p_passenger_id IN NUMBER,
     p_start_date IN DATE
@@ -144,11 +141,7 @@ END;
 /
 SHOW ERRORS;
 
-
--- Feature 4
-
-Search for flights
-
+-- Feature 4: Search for flights
 CREATE OR REPLACE PROCEDURE search_flights (
     p_origin IN VARCHAR2,
     p_destination IN VARCHAR2,
