@@ -89,11 +89,11 @@ INSERT INTO booking VALUES(213246, 168399, 'F104', 3, DATE '2026-10-22', 1200, '
 INSERT INTO booking VALUES(213247, 154744, 'F105', 1, DATE '2026-10-25', 300, 'Reserved');
 
 
-INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (132142, 213243, 33.22, 'credit card');
-INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647583, 213244, 37.22, 'cash');
-INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647522, 213245, 38.32, 'cash');
-INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647511, 213246, 38.39, 'credit card');
-INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647521, 213247, 38.39, 'cash');
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (132142, 213243, 350, 'credit card');
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647583, 213244, 1200, 'cash');
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647522, 213245, 3000, 'cash');
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647511, 213246, 1200, 'credit card');
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647521, 213247, 300, 'cash');
 
 
 insert into messages values (1, 174768, 'Flight booking inquiry', '2026-11-01');
