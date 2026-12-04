@@ -3,6 +3,10 @@ DROP TABLE payment;
 DROP TABLE booking;
 DROP TABLE flights;
 DROP TABLE passengers;
+DROP SEQUENCE booking_seq;
+DROP SEQUENCE message_seq;
+DROP SEQUENCE payment_seq;
+DROP SEQUENCE passenger_seq;
 
 
 CREATE TABLE passengers (
@@ -62,6 +66,25 @@ create table messages (
 );
 
 
+--trigger
+CREATE OR REPLACE TRIGGER trg_booking_validate_insert
+BEFORE INSERT ON booking
+FOR EACH ROW
+BEGIN
+    -- Reject insert if seats booked is zero or a negative or NULL
+    IF :NEW.num_of_seats_booked IS NULL OR :NEW.num_of_seats_booked <= 0 THEN
+        RAISE_APPLICATION_ERROR(-20020, 'Number of seats booked must be greater than zero.');
+    END IF;
+
+    -- Fill booking_date with current date if none is found
+    IF :NEW.booking_date IS NULL THEN
+        :NEW.booking_date := SYSDATE;
+    END IF;
+END;
+/
+SHOW ERRORS;
+
+
 -- Sample Data
 
 INSERT INTO passengers VALUES (174768, 'Haitham Ahmed', '0501234567', 'haitham@mail.com', 'pass123');
@@ -82,29 +105,29 @@ INSERT INTO flights VALUES ('F104', 'Dammam', 'Jeddah', TO_DATE('2026-11-04 07:0
 INSERT INTO flights VALUES ('F105', 'Medina', 'Riyadh', TO_DATE('2026-11-05 18:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-11-05 19:30', 'YYYY-MM-DD HH24:MI'), 150, 100, 300);
 
 
-INSERT INTO booking VALUES(213243, 174768, 'F101', 1, DATE '2026-10-15', 350, 'Reserved');
+INSERT INTO booking VALUES(213243, 174768, 'F101', 1, DATE '2026-10-15', 350, 'Confirmed');
 INSERT INTO booking VALUES(213244, 189595, 'F102', 2, DATE '2026-10-17', 1200, 'Confirmed');
-INSERT INTO booking VALUES(213245, 197384, 'F103', 4, DATE '2026-10-20', 3000, 'Reserved');
+INSERT INTO booking VALUES(213245, 197384, 'F103', 4, DATE '2026-10-20', 3000, 'Confirmed');
 INSERT INTO booking VALUES(213246, 168399, 'F104', 3, DATE '2026-10-22', 1200, 'Cancelled');
-INSERT INTO booking VALUES(213247, 154744, 'F105', 1, DATE '2026-10-25', 300, 'Reserved');
+INSERT INTO booking VALUES(213247, 154744, 'F105', 1, DATE '2026-10-25', 300, 'Confirmed');
 
 
-INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (132142, 213243, 350, 'credit card');
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (132142, 213243, 350, 'card');
 INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647583, 213244, 1200, 'cash');
 INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647522, 213245, 3000, 'cash');
-INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647511, 213246, 1200, 'credit card');
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647511, 213246, 1200, 'card');
 INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647521, 213247, 300, 'cash');
 
 
-insert into messages values (1, 174768, 'Flight booking inquiry', '2026-11-01');
+insert into messages values (1, 174768, 'Flight booking inquiry', DATE '2026-11-01');
 
-insert into messages values (2, 189595, 'Request to change flight date', '2026-11-02');
+insert into messages values (2, 189595, 'Request to change flight date', DATE '2026-11-02');
 
-insert into messages values (3, 197384, 'Payment confirmation request', '2026-11-03');
+insert into messages values (3, 197384, 'Payment confirmation request', DATE '2026-11-03');
 
-insert into messages values (4, 168399, 'Flight cancellation request', '2026-11-04');
+insert into messages values (4, 168399, 'Flight cancellation request', DATE '2026-11-04');
 
-insert into messages values (5, 154744, 'Request for booking details', '2026-11-05');
+insert into messages values (5, 154744, 'Request for booking details', DATE '2026-11-05');
 
 
 
@@ -156,13 +179,23 @@ CREATE OR REPLACE PROCEDURE login_passenger (
     p_result   OUT NUMBER
 ) IS
     v_count NUMBER;
+    v_email_count NUMBER;
 BEGIN
 
-    SELECT COUNT(*) INTO v_count FROM passengers
-    WHERE LOWER(email) = LOWER(p_email) AND password = p_password;
+    SELECT COUNT(*), COUNT(CASE WHEN password = p_password THEN 1 END)
+    INTO v_email_count, v_count
+    FROM passengers
+    WHERE LOWER(email) = LOWER(p_email);
 
     p_result := CASE WHEN v_count = 1 THEN 1 ELSE 0 END;
-    DBMS_OUTPUT.PUT_LINE(CASE WHEN p_result = 1 THEN 'Login successful.' ELSE 'Login failed.' END);
+
+    IF v_email_count = 0 THEN
+        DBMS_OUTPUT.PUT_LINE('Login failed: email not found.');
+    ELSIF p_result = 0 THEN
+        DBMS_OUTPUT.PUT_LINE('Login failed: wrong password.');
+    ELSE
+        DBMS_OUTPUT.PUT_LINE('Login successful.');
+    END IF;
 END;
 /
 show errors;
@@ -271,11 +304,18 @@ AS
 	v_seats_available flights.seats_available%TYPE;
 	v_price_per_seat flights.price_per_seat%TYPE;
 	v_booking_id booking.booking_id%TYPE;
+	v_passenger_count NUMBER;
 	v_message_id messages.message_id%TYPE;
 
 	-- Assign variables
 
 BEGIN
+	SELECT COUNT(*) INTO v_passenger_count FROM passengers WHERE passenger_id = p_passenger_id;
+
+	IF v_passenger_count = 0 THEN
+		raise_application_error(-20003, 'Passenger not found');
+	END IF;
+
 	SELECT seats_available, price_per_seat INTO v_seats_available, v_price_per_seat
 	FROM flights
 	WHERE flight_number = p_flight_number;
@@ -598,10 +638,10 @@ DECLARE
     v_id NUMBER;
 BEGIN
     -- success: new email
-    register_passenger('Sara', 'Alqahtani', '0501234567', 'sara@mail.com', 'pass123', v_id);
+    register_passenger('Sara Alqahtani', '0501234567', 'sara@mail.com', 'pass123', v_id);
     DBMS_OUTPUT.PUT_LINE('Returned ID: ' || v_id);
     -- fail: same email again
-    register_passenger('Sara', 'Alqahtani', '0501234567', 'sara@mail.com', 'pass123', v_id);
+    register_passenger('Sara Alqahtani', '0501234567', 'sara@mail.com', 'pass123', v_id);
     DBMS_OUTPUT.PUT_LINE('Returned ID: ' || NVL(TO_CHAR(v_id), 'NULL'));
 END;
 /
@@ -663,14 +703,17 @@ EXEC search_flights('Riyadh', 'Jeddah', DATE '2026-11-01');
 
 --Test Feature 5
 
-EXEC book_seats(174768, 'F101', 2); -- Output: Booking 213248 created.
+-- Output: Booking 213248 created.
+EXEC book_seats(174768, 'F101', 2);
 
-EXEC book_seats(174768, 'F101', 500); -- Output: ORA-20002: Not enough seats.
+-- Output: ORA-20002: Not enough seats.
+EXEC book_seats(174768, 'F101', 500);
 
-EXEC book_seats(174768, 'F999', 2); -- Output: ORA-20001: Flight not found.
+-- Output: ORA-20001: Flight not found.
+EXEC book_seats(174768, 'F999', 2);
 
 --Test Feature 6 valid
-EXEC pay_booking(213243, 350, 'card');
+EXEC pay_booking(213248, 700, 'card');
 --Test Feature 6 does not exist
 EXEC pay_booking(134321, 350, 'cash');
 --Test Feature 6 cannot pay for cancelled booking
@@ -681,14 +724,18 @@ EXEC pay_booking(213243, 1200, 'cash');
 
 --Test Feature 7
 
-EXEC cancel_booking(213243, TO_DATE('2026-10-31 09:00', 'YYYY-MM-DD HH24:MI')); -- Output: Booking cancelled. Refunded: 175
+-- Output: Booking cancelled. Refunded: 175
+EXEC cancel_booking(213243, TO_DATE('2026-10-31 09:00', 'YYYY-MM-DD HH24:MI'));
 
-EXEC cancel_booking(213247, TO_DATE('2026-11-01 00:00', 'YYYY-MM-DD HH24:MI')); -- Output: Booking cancelled. Refunded: 300
+-- Output: Booking cancelled. Refunded: 300
+EXEC cancel_booking(213247, TO_DATE('2026-11-01 00:00', 'YYYY-MM-DD HH24:MI'));
 
-INSERT INTO booking VALUES(213285, 197384, 'F103', 1, DATE '2026-10-20', NULL, 'Reserved');
-EXEC cancel_booking(213285, TO_DATE('2026-11-01 00:00', 'YYYY-MM-DD HH24:MI')); -- Output: Booking cancelled. Refunded: 0
+EXEC book_seats(197384, 'F103', 1);
+-- Output: Booking cancelled. Refunded: 0
+EXEC cancel_booking(213249, TO_DATE('2026-11-01 00:00', 'YYYY-MM-DD HH24:MI'));
 
-EXEC cancel_booking(213246, TO_DATE('2026-10-30 00:00', 'YYYY-MM-DD HH24:MI')); -- Output: Booking is already cancelled
+-- Output: Booking is already cancelled
+EXEC cancel_booking(213246, TO_DATE('2026-10-30 00:00', 'YYYY-MM-DD HH24:MI'));
 
 --Test Feature 8
 
@@ -724,24 +771,6 @@ EXEC busiest_route(2026, 11);
 -- Test Feature 10 fail 
 
 EXEC busiest_route(2026, 12);
-
---trigger
-CREATE OR REPLACE TRIGGER trg_booking_validate_insert
-BEFORE INSERT ON booking
-FOR EACH ROW
-BEGIN
-    -- Reject insert if seats booked is zero or a negative or NULL
-    IF :NEW.num_of_seats_booked IS NULL OR :NEW.num_of_seats_booked <= 0 THEN
-        RAISE_APPLICATION_ERROR(-20020, 'Number of seats booked must be greater than zero.');
-    END IF;
-
-    -- Fill booking_date with current date if none is found
-    IF :NEW.booking_date IS NULL THEN
-        :NEW.booking_date := SYSDATE;
-    END IF;
-END;
-/
-SHOW ERRORS;
 
 --test trigger in a bad insert
 
