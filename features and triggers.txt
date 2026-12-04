@@ -9,7 +9,6 @@ create sequence passenger_seq start with 174773;
 
 CREATE OR REPLACE PROCEDURE register_passenger (
     p_fname    IN  VARCHAR2,
-    p_lname    IN  VARCHAR2,
     p_phone    IN  VARCHAR2,
     p_email    IN  VARCHAR2,
     p_password IN  VARCHAR2,
@@ -26,8 +25,8 @@ CREATE OR REPLACE PROCEDURE register_passenger (
 
     -- add the new passenger
     p_new_id := passenger_seq.NEXTVAL;
-    INSERT INTO passengers (passenger_id, Fname, Lname, phone, email, password)
-    VALUES (p_new_id, p_fname, p_lname, p_phone, p_email, p_password);
+    INSERT INTO passengers (passenger_id, Fname, phone, email, password)
+    VALUES (p_new_id, p_fname, p_phone, p_email, p_password);
     COMMIT;
     DBMS_OUTPUT.PUT_LINE('Registered. Passenger ID: ' || p_new_id);
 END;
