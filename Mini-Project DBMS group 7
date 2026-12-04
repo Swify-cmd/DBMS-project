@@ -1,0 +1,752 @@
+DROP TABLE messages;
+DROP TABLE payment;
+DROP TABLE booking;
+DROP TABLE flights;
+DROP TABLE passengers;
+
+
+CREATE TABLE passengers (
+passenger_id NUMBER ,
+Fname  VARCHAR2(100) NOT NULL,
+phone   VARCHAR2(20),
+email   VARCHAR2(100) NOT NULL,
+password VARCHAR2(50) NOT NULL,
+CONSTRAINT pk_passenger PRIMARY KEY (passenger_id),
+CONSTRAINT uq_passenger_email UNIQUE (EMAIL)
+);
+
+
+CREATE TABLE flights (
+flight_number VARCHAR2(20) PRIMARY KEY,
+origin_city VARCHAR2(50) NOT NULL,
+destination_city VARCHAR2(50) NOT NULL,
+departure_datetime DATE NOT NULL,
+arrival_datetime DATE NOT NULL,
+total_seats NUMBER NOT NULL,
+seats_available NUMBER NOT NULL,
+price_per_seat NUMBER(10,2) NOT NULL
+);
+
+
+create table booking (
+booking_id number,
+passenger_id number,
+flight_number varchar2(20),
+num_of_seats_booked number,
+booking_date DATE,
+total_amount number(10, 2),
+status varchar2(50) check (status in ('Reserved', 'Confirmed', 'Cancelled')),
+primary key (booking_id),
+foreign key (passenger_id) references passengers(passenger_id),
+foreign key (flight_number) references flights(flight_number)
+);
+
+
+CREATE TABLE payment(
+ Payment_ID      NUMBER      PRIMARY KEY,
+ booking_id      NUMBER,
+ amount          NUMBER(10,2),
+ method          VARCHAR2(30),
+ PayDate         TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT fk_payment_booking FOREIGN KEY (booking_id) REFERENCES booking(booking_id)
+);
+
+
+create table messages (
+    message_id number,
+    passenger_id number not null,
+    message_text varchar2(500) not null,
+    message_date date not null,
+    primary key (message_id),
+    foreign key (passenger_id) references passengers(passenger_id)
+);
+
+
+-- Sample Data
+
+INSERT INTO passengers VALUES (174768, 'Haitham Ahmed', '0501234567', 'haitham@mail.com', 'pass123');
+INSERT INTO passengers VALUES (189595, 'Mohamed Khalid', '0507654321', 'mohamed@mail.com', 'pass456');
+INSERT INTO passengers VALUES (197384, 'Abdullah ali', '0587393964', 'abdullah@mail.com', 'pass923');
+INSERT INTO passengers VALUES (168399, 'Fawaz saleh', '0508493093', 'fawaz@mail.com', 'pass638');
+INSERT INTO passengers VALUES (154744, 'Waleed abdullah', '0569384374', 'waleed@mail.com', 'pass537');
+
+
+INSERT INTO flights VALUES ('F101', 'Jeddah', 'Riyadh', TO_DATE('2026-11-01 08:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-11-01 10:00', 'YYYY-MM-DD HH24:MI'), 180, 150, 350);
+
+INSERT INTO flights VALUES ('F102', 'Riyadh', 'Dubai', TO_DATE('2026-11-02 09:30', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-11-02 11:30', 'YYYY-MM-DD HH24:MI'), 200, 175, 600);
+
+INSERT INTO flights VALUES ('F103', 'Jeddah', 'Cairo', TO_DATE('2026-11-03 14:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-11-03 16:30', 'YYYY-MM-DD HH24:MI'), 160, 120, 750);
+
+INSERT INTO flights VALUES ('F104', 'Dammam', 'Jeddah', TO_DATE('2026-11-04 07:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-11-04 09:15', 'YYYY-MM-DD HH24:MI'), 180, 140, 400);
+
+INSERT INTO flights VALUES ('F105', 'Medina', 'Riyadh', TO_DATE('2026-11-05 18:00', 'YYYY-MM-DD HH24:MI'), TO_DATE('2026-11-05 19:30', 'YYYY-MM-DD HH24:MI'), 150, 100, 300);
+
+
+INSERT INTO booking VALUES(213243, 174768, 'F101', 1, DATE '2026-10-15', 350, 'Reserved');
+INSERT INTO booking VALUES(213244, 189595, 'F102', 2, DATE '2026-10-17', 1200, 'Confirmed');
+INSERT INTO booking VALUES(213245, 197384, 'F103', 4, DATE '2026-10-20', 3000, 'Reserved');
+INSERT INTO booking VALUES(213246, 168399, 'F104', 3, DATE '2026-10-22', 1200, 'Cancelled');
+INSERT INTO booking VALUES(213247, 154744, 'F105', 1, DATE '2026-10-25', 300, 'Reserved');
+
+
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (132142, 213243, 350, 'credit card');
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647583, 213244, 1200, 'cash');
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647522, 213245, 3000, 'cash');
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647511, 213246, 1200, 'credit card');
+INSERT INTO payment (Payment_ID, booking_id, amount, method) VALUES (647521, 213247, 300, 'cash');
+
+
+insert into messages values (1, 174768, 'Flight booking inquiry', '2026-11-01');
+
+insert into messages values (2, 189595, 'Request to change flight date', '2026-11-02');
+
+insert into messages values (3, 197384, 'Payment confirmation request', '2026-11-03');
+
+insert into messages values (4, 168399, 'Flight cancellation request', '2026-11-04');
+
+insert into messages values (5, 154744, 'Request for booking details', '2026-11-05');
+
+
+
+SET SERVEROUTPUT ON;
+
+create sequence booking_seq start with 213248;
+create sequence message_seq start with 6;
+CREATE SEQUENCE payment_seq START WITH 647584;
+create sequence passenger_seq start with 198279;
+
+-- Feature 1: Passenger Registration
+-- Takes the passenger's data and returns the new Passenger ID
+
+CREATE OR REPLACE PROCEDURE register_passenger (
+    p_fname    IN  VARCHAR2,
+    p_phone    IN  VARCHAR2,
+    p_email    IN  VARCHAR2,
+    p_password IN  VARCHAR2,
+    p_new_id   OUT NUMBER
+) IS
+    v_count NUMBER;
+BEGIN
+    SELECT COUNT(*) INTO v_count FROM passengers WHERE LOWER(email) = LOWER(p_email);
+
+    IF v_count > 0 THEN
+        DBMS_OUTPUT.PUT_LINE('Error: Email ' || p_email || ' is already used.');
+        p_new_id := NULL;
+        RETURN;
+    END IF;
+
+    -- add the new passenger
+    p_new_id := passenger_seq.NEXTVAL;
+    INSERT INTO passengers (passenger_id, Fname, phone, email, password)
+    VALUES (p_new_id, p_fname, p_phone, p_email, p_password);
+    COMMIT;
+    DBMS_OUTPUT.PUT_LINE('Registered. Passenger ID: ' || p_new_id);
+END;
+/
+show errors;
+
+
+
+-- Feature 2: Login
+-- Returns 1 if the email and password are correct, 0 if not
+
+CREATE OR REPLACE PROCEDURE login_passenger (
+    p_email    IN  VARCHAR2,
+    p_password IN  VARCHAR2,
+    p_result   OUT NUMBER
+) IS
+    v_count NUMBER;
+BEGIN
+
+    SELECT COUNT(*) INTO v_count FROM passengers
+    WHERE LOWER(email) = LOWER(p_email) AND password = p_password;
+
+    p_result := CASE WHEN v_count = 1 THEN 1 ELSE 0 END;
+    DBMS_OUTPUT.PUT_LINE(CASE WHEN p_result = 1 THEN 'Login successful.' ELSE 'Login failed.' END);
+END;
+/
+show errors;
+
+
+-- Feature 3: Read messages
+
+
+CREATE OR REPLACE PROCEDURE read_messages (
+    p_passenger_id IN NUMBER,
+    p_start_date IN DATE
+)
+IS
+    v_found BOOLEAN := FALSE;
+    v_exists NUMBER;
+
+    -- Cursor to retrieve messages ordered by date
+    CURSOR c_messages IS
+        SELECT message_text, message_date
+        FROM messages
+        WHERE passenger_id = p_passenger_id
+        AND message_date >= p_start_date
+        ORDER BY message_date;
+BEGIN
+    -- Check if the passenger exists
+    SELECT COUNT(*) INTO v_exists
+    FROM passengers
+    WHERE passenger_id = p_passenger_id;
+
+    IF v_exists = 0 THEN
+        DBMS_OUTPUT.PUT_LINE('Passenger not found');
+        RETURN;
+    END IF;
+
+    -- Display matching messages
+    FOR rec IN c_messages LOOP
+        v_found := TRUE;
+        DBMS_OUTPUT.PUT_LINE(
+            'Date: ' || TO_CHAR(rec.message_date, 'YYYY-MM-DD') ||
+            ' | Message: ' || rec.message_text
+        );
+    END LOOP;
+
+    IF NOT v_found THEN
+        DBMS_OUTPUT.PUT_LINE('No messages found');
+    END IF;
+END;
+/
+SHOW ERRORS;
+
+
+-- Feature 4: Search for flights
+
+
+CREATE OR REPLACE PROCEDURE search_flights (
+    p_origin IN VARCHAR2,
+    p_destination IN VARCHAR2,
+    p_travel_date IN DATE
+)
+IS
+    v_found BOOLEAN := FALSE;
+
+    -- Cursor to retrieve flights by route and date
+    CURSOR c_flights IS
+        SELECT flight_number, departure_datetime,
+               arrival_datetime, seats_available,
+               price_per_seat
+        FROM flights
+        WHERE origin_city = p_origin
+        AND destination_city = p_destination
+        AND TRUNC(departure_datetime) = TRUNC(p_travel_date)
+        ORDER BY departure_datetime;
+
+BEGIN
+    -- Display matching flights
+    FOR rec IN c_flights LOOP
+        v_found := TRUE;
+
+        DBMS_OUTPUT.PUT_LINE(
+            'Flight Number: ' || rec.flight_number ||
+            ' | Departure: ' ||
+            TO_CHAR(rec.departure_datetime, 'HH24:MI') ||
+            ' | Arrival: ' ||
+            TO_CHAR(rec.arrival_datetime, 'HH24:MI') ||
+            ' | Seats Available: ' || rec.seats_available ||
+            ' | Price: ' || rec.price_per_seat
+        );
+    END LOOP;
+
+    -- Handle the case of no flights
+    IF NOT v_found THEN
+        DBMS_OUTPUT.PUT_LINE('No flights found');
+    END IF;
+END;
+/
+SHOW ERRORS;
+
+
+-- Feature 5
+
+
+CREATE OR REPLACE PROCEDURE book_seats ( p_passenger_id IN passengers.passenger_id%TYPE, p_flight_number IN flights.flight_number%TYPE, p_num_of_seats IN booking.num_of_seats_booked%TYPE ) 
+
+	-- Create procedure with valid parameters
+AS
+	v_seats_available flights.seats_available%TYPE;
+	v_price_per_seat flights.price_per_seat%TYPE;
+	v_booking_id booking.booking_id%TYPE;
+	v_message_id messages.message_id%TYPE;
+
+	-- Assign variables
+
+BEGIN
+	SELECT seats_available, price_per_seat INTO v_seats_available, v_price_per_seat
+	FROM flights
+	WHERE flight_number = p_flight_number;
+	
+	IF v_seats_available < p_num_of_seats THEN
+		raise_application_error(-20002, 'Not enough seats');
+	END IF;
+
+	-- Initialize the base of the procedure
+	
+	SAVEPOINT before_booking;
+
+	-- Savepoint in case of failures
+	
+	BEGIN
+		SELECT booking_seq.nextval INTO v_booking_id FROM dual;
+		SELECT message_seq.nextval INTO v_message_id FROM dual;
+		
+		INSERT INTO booking
+		VALUES ( v_booking_id, p_passenger_id, p_flight_number, p_num_of_seats, sysdate, v_price_per_seat * p_num_of_seats, 'Reserved');
+		
+		UPDATE flights
+		SET seats_available = seats_available - p_num_of_seats
+		WHERE flight_number = p_flight_number;
+		
+		INSERT INTO messages
+		VALUES ( v_message_id, p_passenger_id, 'Booking ' || v_booking_id || ' created. Price: ' || v_price_per_seat * p_num_of_seats, sysdate);
+		
+		COMMIT;
+		dbms_output.put_line('Booking ' || v_booking_id || ' created.');
+
+	-- Procedure creates a new booking row, deducts number of seats booked from the seats available in the flight, and creates a new messages row confirming the booking
+
+	EXCEPTION
+    	WHEN OTHERS THEN
+        	ROLLBACK TO before_booking;
+        	RAISE;
+	END;
+EXCEPTION
+	WHEN no_data_found THEN
+		raise_application_error(-20001, 'Flight not found');
+END;
+/
+show errors;
+
+
+-- Feature 6
+
+CREATE OR REPLACE PROCEDURE pay_booking (
+    p_booking_id IN NUMBER,
+    p_amount     IN NUMBER,
+    p_method     IN VARCHAR2
+) IS
+    v_total_amount booking.total_amount%TYPE;
+    v_status       booking.status%TYPE;
+    v_passenger_id booking.passenger_id%TYPE;
+    v_payment_id   payment.Payment_ID%TYPE;
+    v_message_id   messages.message_id%TYPE;
+BEGIN
+    -- Validate payment amount and payment method inputs
+    IF p_amount IS NULL OR p_amount <= 0 THEN
+        DBMS_OUTPUT.PUT_LINE('Error: Payment amount must be greater than zero.');
+        RETURN;
+    END IF;
+
+    IF p_method IS NULL OR LOWER(p_method) NOT IN ('card', 'credit card', 'cash') THEN
+        DBMS_OUTPUT.PUT_LINE('Error: Invalid payment method. Use card or cash.');
+        RETURN;
+    END IF;
+
+    -- Fetch booking details and verify booking exists
+    BEGIN
+        SELECT total_amount, status, passenger_id
+        INTO v_total_amount, v_status, v_passenger_id
+        FROM booking
+        WHERE booking_id = p_booking_id;
+    EXCEPTION
+        WHEN NO_DATA_FOUND THEN
+            DBMS_OUTPUT.PUT_LINE('Error: Booking ID ' || p_booking_id || ' does not exist.');
+            RETURN;
+    END;
+
+    -- reject if booking is already Cancelled or Confirmed or amount not match
+    IF v_status = 'Cancelled' THEN
+        DBMS_OUTPUT.PUT_LINE('Error: Cannot pay for a cancelled booking.');
+        RETURN;
+    ELSIF v_status = 'Confirmed' THEN
+        DBMS_OUTPUT.PUT_LINE('Error: Booking ' || p_booking_id || ' is already confirmed.');
+        RETURN;
+    ELSIF p_amount != v_total_amount THEN
+        DBMS_OUTPUT.PUT_LINE('Error: Payment amount (' || p_amount || ') must equal booking total (' || v_total_amount || ').');
+        RETURN;
+    END IF;
+
+    
+    SAVEPOINT before_payment;
+
+    BEGIN
+        SELECT payment_seq.NEXTVAL INTO v_payment_id FROM dual;
+        SELECT message_seq.NEXTVAL INTO v_message_id FROM dual;
+
+        -- Insert payment record
+        INSERT INTO payment (Payment_ID, booking_id, amount, method)
+        VALUES (v_payment_id, p_booking_id, p_amount, p_method);
+
+        -- Update booking status to Confirmed
+        UPDATE booking
+        SET status = 'Confirmed'
+        WHERE booking_id = p_booking_id;
+
+        -- Insert confirmation message for passenger
+        INSERT INTO messages (message_id, passenger_id, message_text, message_date)
+        VALUES (
+            v_message_id,
+            v_passenger_id,
+            'Payment of ' || p_amount || ' received for booking ' || p_booking_id || ' via ' || p_method || '.',
+            SYSDATE
+        );
+
+        COMMIT;
+        DBMS_OUTPUT.PUT_LINE('Success: Payment #' || v_payment_id || ' recorded and booking ' || p_booking_id || ' is Confirmed.');
+    EXCEPTION
+        WHEN OTHERS THEN
+            ROLLBACK TO before_payment;
+            DBMS_OUTPUT.PUT_LINE('Error: Payment processing failed and changes were rolled back - ' || SQLERRM);
+    END;
+END;
+/
+
+
+-- Feature 7
+
+
+CREATE OR REPLACE PROCEDURE cancel_booking ( p_booking_id IN NUMBER, p_cancel_date IN DATE) -- Create procedure with valid parameters
+
+AS
+	v_flight_number booking.flight_number%TYPE;
+	v_passenger_id booking.passenger_id%TYPE;
+	v_num_of_seats booking.num_of_seats_booked%TYPE;
+	v_status booking.status%TYPE;
+	v_departure_time flights.departure_datetime%TYPE;
+	v_paid NUMBER;
+	v_refund NUMBER;
+	v_message_id messages.message_id%TYPE;
+
+	-- Assign variables
+
+BEGIN
+	SELECT b.flight_number, b.passenger_id, b.num_of_seats_booked, b.status, f.departure_datetime
+	INTO v_flight_number, v_passenger_id, v_num_of_seats, v_status, v_departure_time
+	FROM booking b, flights f
+	WHERE b.flight_number = f.flight_number AND b.booking_id = p_booking_id;
+	
+	IF v_status = 'Cancelled' THEN
+		dbms_output.put_line('Booking is already cancelled');
+
+	-- Check whether the booking is cancelled or not before changing anything
+
+	ELSE
+		SELECT sum(amount) into v_paid FROM payment WHERE booking_id = p_booking_id;
+		
+		IF v_paid IS NULL THEN
+			v_refund := 0;
+		ELSIF p_cancel_date + INTERVAL '24' HOUR < v_departure_time THEN
+			v_refund := v_paid;
+		ELSE
+			v_refund := v_paid / 2;
+		END IF;
+		
+		UPDATE booking SET status = 'Cancelled' WHERE booking_id = p_booking_id;
+		
+		UPDATE flights SET seats_available = seats_available + v_num_of_seats
+		WHERE flight_number = v_flight_number;
+		
+		SELECT message_seq.nextval INTO v_message_id FROM dual;
+		INSERT INTO messages
+		VALUES ( v_message_id, v_passenger_id, 'Booking ' || p_booking_id || ' cancelled. Refunded: ' || v_refund, sysdate);
+		
+		COMMIT;
+		dbms_output.put_line('Booking cancelled. Refunded: ' || v_refund);
+	END IF;
+
+	-- Procedure checks the cancellation date and bases a refund amount on it
+
+EXCEPTION
+	WHEN no_data_found THEN
+		dbms_output.put_line('No booking found');
+END;
+/
+show errors;
+
+
+-- Feature 8 
+
+CREATE OR REPLACE PROCEDURE flight_report (
+    p_flight_number IN VARCHAR2
+) IS
+    v_flight_exists     NUMBER;
+    v_confirmed_pax     NUMBER := 0;
+    v_confirmed_revenue NUMBER := 0;
+
+    CURSOR c_flight_bookings IS
+        SELECT p.Fname, b.num_of_seats_booked, b.status, b.total_amount
+        FROM booking b
+        JOIN passengers p ON b.passenger_id = p.passenger_id
+        WHERE b.flight_number = p_flight_number
+        ORDER BY b.booking_id;
+BEGIN
+    -- Validate the flight exist
+    SELECT COUNT(*)
+    INTO v_flight_exists
+    FROM flights
+    WHERE flight_number = p_flight_number;
+
+    IF v_flight_exists = 0 THEN
+        DBMS_OUTPUT.PUT_LINE('Error: Flight ' || p_flight_number || ' does not exist.');
+        RETURN;
+    END IF;
+
+    DBMS_OUTPUT.PUT_LINE('=== Flight Report for ' || p_flight_number || ' ===');
+
+    --print every booking on the flight and confirmed revenue
+    FOR rec IN c_flight_bookings LOOP
+        DBMS_OUTPUT.PUT_LINE('Passenger: ' || rec.Fname ||
+                             ' | Seats: ' || rec.num_of_seats_booked ||
+                             ' | Status: ' || rec.status);
+
+        IF rec.status = 'Confirmed' THEN
+            v_confirmed_revenue := v_confirmed_revenue + rec.total_amount;
+        END IF;
+    END LOOP;
+
+    --Count specific confirmed passengers (not total seats)
+    SELECT COUNT(DISTINCT passenger_id)
+    INTO v_confirmed_pax
+    FROM booking
+    WHERE flight_number = p_flight_number
+      AND status = 'Confirmed';
+
+    DBMS_OUTPUT.PUT_LINE('----------------------------------------');
+    DBMS_OUTPUT.PUT_LINE('Confirmed Passengers: ' || v_confirmed_pax);
+    DBMS_OUTPUT.PUT_LINE('Total Revenue: ' || v_confirmed_revenue);
+END;
+/
+
+
+
+-- Feature 9: Passenger spending function
+
+
+CREATE OR REPLACE FUNCTION get_passenger_spending (
+    p_passenger_id IN NUMBER
+) RETURN NUMBER IS
+    v_exists      NUMBER;
+    v_total_spent NUMBER := 0;
+BEGIN
+    SELECT COUNT(*) INTO v_exists
+    FROM passengers
+    WHERE passenger_id = p_passenger_id;
+
+    IF v_exists = 0 THEN
+        DBMS_OUTPUT.PUT_LINE('Warning: Passenger ID ' || p_passenger_id || ' does not exist.');
+        RETURN -1;
+    END IF;
+
+    SELECT NVL(SUM(pay.amount), 0)
+    INTO v_total_spent
+    FROM payment pay
+    JOIN booking b ON pay.booking_id = b.booking_id
+    WHERE b.passenger_id = p_passenger_id;
+
+    RETURN v_total_spent;
+END;
+/
+
+
+--feature 10
+
+CREATE OR REPLACE PROCEDURE busiest_route (
+    p_year  IN NUMBER,
+    p_month IN NUMBER
+) IS
+    v_origin         flights.origin_city%TYPE;
+    v_destination    flights.destination_city%TYPE;
+    v_confirmed_seat NUMBER;
+BEGIN
+    -- Validate month input
+    IF p_month IS NULL OR p_month NOT BETWEEN 1 AND 12 THEN
+        DBMS_OUTPUT.PUT_LINE('Error: Month must be between 1 and 12.');
+        RETURN;
+    END IF;
+
+    -- Find the route with the most number of Confirmed seats in the year and month
+    SELECT f.origin_city,
+           f.destination_city,
+           SUM(b.num_of_seats_booked)
+    INTO v_origin,
+         v_destination,
+         v_confirmed_seat
+    FROM flights f
+    JOIN booking b ON f.flight_number = b.flight_number
+    WHERE b.status = 'Confirmed'
+      AND EXTRACT(YEAR FROM f.departure_datetime) = p_year
+      AND EXTRACT(MONTH FROM f.departure_datetime) = p_month
+    GROUP BY f.origin_city, f.destination_city
+    ORDER BY SUM(b.num_of_seats_booked) DESC
+    FETCH FIRST 1 ROW ONLY;
+
+    -- Print route and confirmed seat total
+    DBMS_OUTPUT.PUT_LINE('Busiest Route (' || p_year || '-' || LPAD(p_month, 2, '0') || '): ' ||
+                         v_origin || ' to ' || v_destination ||
+                         ' | Confirmed Seats: ' || v_confirmed_seat);
+EXCEPTION
+    WHEN NO_DATA_FOUND THEN
+        DBMS_OUTPUT.PUT_LINE('No confirmed bookings found for ' || p_year || '-' || LPAD(p_month, 2, '0') || '.');
+END;
+/
+--Test Feature 1 
+DECLARE
+    v_id NUMBER;
+BEGIN
+    -- success: new email
+    register_passenger('Sara', 'Alqahtani', '0501234567', 'sara@mail.com', 'pass123', v_id);
+    DBMS_OUTPUT.PUT_LINE('Returned ID: ' || v_id);
+    -- fail: same email again
+    register_passenger('Sara', 'Alqahtani', '0501234567', 'sara@mail.com', 'pass123', v_id);
+    DBMS_OUTPUT.PUT_LINE('Returned ID: ' || NVL(TO_CHAR(v_id), 'NULL'));
+END;
+/
+
+--Test Feature 2
+DECLARE
+    v_result NUMBER;
+BEGIN
+    -- success: correct email and password (expect 1)
+    login_passenger('sara@mail.com', 'pass123', v_result);
+    DBMS_OUTPUT.PUT_LINE('Result: ' || v_result);
+    -- fail: wrong password (expect 0)
+    login_passenger('sara@mail.com', 'wrong', v_result);
+    DBMS_OUTPUT.PUT_LINE('Result: ' || v_result);
+    -- fail: email not registered (expect 0)
+    login_passenger('nobody@mail.com', 'pass123', v_result);
+    DBMS_OUTPUT.PUT_LINE('Result: ' || v_result);
+END;
+/
+-- Test Feature 3
+-- Test 1: Successful test
+-- Expected Output: Date: 2026-11-01 | Message: Flight booking inquiry
+EXEC read_messages(174768, DATE '2026-11-01');
+
+-- Test 2: No matching messages
+-- Expected Output: No messages found
+EXEC read_messages(174768, DATE '2026-11-02');
+
+-- Test 3: Invalid passenger ID
+-- Expected Output: Passenger not found
+EXEC read_messages(999999, DATE '2026-11-01');
+
+-- Test 4: Existing passenger with no messages
+SAVEPOINT before_test;
+
+DELETE FROM messages
+WHERE passenger_id = 174768;
+
+-- Expected Output: No messages found
+EXEC read_messages(174768, DATE '2026-11-01');
+
+-- Restore original messages
+ROLLBACK TO before_test;
+
+
+-- Test Feature 4
+
+-- Test 1: Successful search
+-- Expected Output: Flight Number: F101 | Departure: 08:00 | Arrival: 10:00 | Seats Available: 150 | Price: 350
+EXEC search_flights('Jeddah', 'Riyadh', DATE '2026-11-01');
+
+-- Test 2: Unmatched date
+-- Expected Output: No flights found
+EXEC search_flights('Jeddah', 'Riyadh', DATE '2026-11-10');
+
+-- Test 3: Unmatched route
+-- Expected Output: No flights found
+EXEC search_flights('Riyadh', 'Jeddah', DATE '2026-11-01');
+
+--Test Feature 5
+
+EXEC book_seats(174768, 'F101', 2); -- Output: Booking 213248 created.
+
+EXEC book_seats(174768, 'F101', 500); -- Output: ORA-20002: Not enough seats.
+
+EXEC book_seats(174768, 'F999', 2); -- Output: ORA-20001: Flight not found.
+
+--Test Feature 6 valid
+EXEC pay_booking(213243, 350, 'card');
+--Test Feature 6 does not exist
+EXEC pay_booking(134321, 350, 'cash');
+--Test Feature 6 cannot pay for cancelled booking
+EXEC pay_booking(213246, 1200, 'credit card');
+--Test Feature 6 already confirmed
+EXEC pay_booking(213243, 1200, 'cash');
+
+
+--Test Feature 7
+
+EXEC cancel_booking(213243, TO_DATE('2026-10-31 09:00', 'YYYY-MM-DD HH24:MI')); -- Output: Booking cancelled. Refunded: 175
+
+EXEC cancel_booking(213247, TO_DATE('2026-11-01 00:00', 'YYYY-MM-DD HH24:MI')); -- Output: Booking cancelled. Refunded: 300
+
+INSERT INTO booking VALUES(213285, 197384, 'F103', 1, DATE '2026-10-20', NULL, 'Reserved');
+EXEC cancel_booking(213285, TO_DATE('2026-11-01 00:00', 'YYYY-MM-DD HH24:MI')); -- Output: Booking cancelled. Refunded: 0
+
+EXEC cancel_booking(213246, TO_DATE('2026-10-30 00:00', 'YYYY-MM-DD HH24:MI')); -- Output: Booking is already cancelled
+
+--Test Feature 8
+
+EXEC flight_report('F101');
+
+--Test feature 8 fail
+
+EXEC flight_report('F999');
+
+
+--Test Feature 9 from a SELECT statement
+SELECT passenger_id, Fname, get_passenger_spending(passenger_id) AS total_spent
+FROM passengers;
+
+
+--Test Feature 9 from an Anonymous Block
+DECLARE
+    v_spent NUMBER;
+BEGIN
+    v_spent := get_passenger_spending(174768);
+    DBMS_OUTPUT.PUT_LINE('Total spent by passenger 174768: ' || v_spent);
+
+    v_spent := get_passenger_spending(999999);
+    DBMS_OUTPUT.PUT_LINE('Result for non-existent passenger: ' || v_spent);
+END;
+/
+
+
+--test feature  10 valid
+
+EXEC busiest_route(2026, 11);
+
+-- Test Feature 10 fail 
+
+EXEC busiest_route(2026, 12);
+
+--trigger
+CREATE OR REPLACE TRIGGER trg_booking_validate_insert
+BEFORE INSERT ON booking
+FOR EACH ROW
+BEGIN
+    -- Reject insert if seats booked is zero or a negative or NULL
+    IF :NEW.num_of_seats_booked IS NULL OR :NEW.num_of_seats_booked <= 0 THEN
+        RAISE_APPLICATION_ERROR(-20020, 'Number of seats booked must be greater than zero.');
+    END IF;
+
+    -- Fill booking_date with current date if none is found
+    IF :NEW.booking_date IS NULL THEN
+        :NEW.booking_date := SYSDATE;
+    END IF;
+END;
+/
+SHOW ERRORS;
+
+--test trigger in a bad insert
+
+INSERT INTO booking (booking_id, passenger_id, flight_number, num_of_seats_booked, booking_date, total_amount, status) VALUES (900010, 174768, 'F101', 0, SYSDATE, 0, 'Reserved');
+
+--test trigger in a valid insert
+
+INSERT INTO booking (booking_id, passenger_id, flight_number, num_of_seats_booked, booking_date, total_amount, status) VALUES (900011, 174768, 'F101', 1, NULL, 350, 'Reserved');
