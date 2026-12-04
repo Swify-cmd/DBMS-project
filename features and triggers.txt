@@ -519,7 +519,46 @@ EXCEPTION
         DBMS_OUTPUT.PUT_LINE('No confirmed bookings found for ' || p_year || '-' || LPAD(p_month, 2, '0') || '.');
 END;
 /
+-- Test Feature 3
 
+-- Test 1: Successful test
+-- Expected Output: Date: 2026-11-01 | Message: Flight booking inquiry
+EXEC read_messages(174768, DATE '2026-11-01');
+
+-- Test 2: No matching messages
+-- Expected Output: No messages found
+EXEC read_messages(174768, DATE '2026-11-02');
+
+-- Test 3: Invalid passenger ID
+-- Expected Output: Passenger not found
+EXEC read_messages(999999, DATE '2026-11-01');
+
+-- Test 4: Existing passenger with no messages
+SAVEPOINT before_test;
+
+DELETE FROM messages
+WHERE passenger_id = 174768;
+
+-- Expected Output: No messages found
+EXEC read_messages(174768, DATE '2026-11-01');
+
+-- Restore original messages
+ROLLBACK TO before_test;
+
+
+-- Test Feature 4
+
+-- Test 1: Successful search
+-- Expected Output: Flight Number: F101 | Departure: 08:00 | Arrival: 10:00 | Seats Available: 150 | Price: 350
+EXEC search_flights('Jeddah', 'Riyadh', DATE '2026-11-01');
+
+-- Test 2: Unmatched date
+-- Expected Output: No flights found
+EXEC search_flights('Jeddah', 'Riyadh', DATE '2026-11-10');
+
+-- Test 3: Unmatched route
+-- Expected Output: No flights found
+EXEC search_flights('Riyadh', 'Jeddah', DATE '2026-11-01');
 
 --Test Feature 5
 EXEC book_seats(174768, 'F101', 2);
