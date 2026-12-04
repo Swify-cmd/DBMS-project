@@ -214,9 +214,6 @@ BEGIN
 	IF v_seats_available < p_num_of_seats THEN
 		raise_application_error(-20002, 'Not enough seats');
 	END IF;
-	IF p_num_of_seats <= 0 THEN
-		raise_application_error(-20003, 'Number must be greater than zero');
-	END IF;
 
 	-- Initialize the base of the procedure
 	
@@ -244,9 +241,9 @@ BEGIN
 	-- Procedure creates a new booking row, deducts number of seats booked from the seats available in the flight, and creates a new messages row confirming the booking
 
 	EXCEPTION
-		WHEN OTHERS THEN
-			ROLLBACK TO before_booking;
-			raise_application_error(-20004, 'Booking failed.');
+    	WHEN OTHERS THEN
+        	ROLLBACK TO before_booking;
+        	RAISE;
 	END;
 EXCEPTION
 	WHEN no_data_found THEN
@@ -569,9 +566,12 @@ EXEC search_flights('Jeddah', 'Riyadh', DATE '2026-11-10');
 EXEC search_flights('Riyadh', 'Jeddah', DATE '2026-11-01');
 
 --Test Feature 5
-EXEC book_seats(174768, 'F101', 2);
-EXEC book_seats(174768, 'F101', 500);
 
+EXEC book_seats(174768, 'F101', 2); -- Output: Booking 213248 created.
+
+EXEC book_seats(174768, 'F101', 500); -- Output: ORA-20002: Not enough seats.
+
+EXEC book_seats(174768, 'F999', 2); -- Output: ORA-20001: Flight not found.
 
 
 --Test Feature 6 does not exist
@@ -582,11 +582,13 @@ EXEC pay_booking(213246, 1200, 'credit card');
 EXEC pay_booking(213243, 100, 'cash');
 
 
-
 --Test Feature 7
-EXEC cancel_booking(213243, TO_DATE('2026-10-31 09:00', 'YYYY-MM-DD HH24:MI'));
-EXEC cancel_booking(213244, TO_DATE('2026-11-01 00:00', 'YYYY-MM-DD HH24:MI'));
-EXEC cancel_booking(213245, TO_DATE('2026-11-01 00:00', 'YYYY-MM-DD HH24:MI'));
+
+EXEC cancel_booking(213243, TO_DATE('2026-10-31 09:00', 'YYYY-MM-DD HH24:MI')); -- Output: Booking cancelled. Refunded: 175
+
+EXEC cancel_booking(213247, TO_DATE('2026-11-01 00:00', 'YYYY-MM-DD HH24:MI')); -- Output: Booking cancelled. Refunded: 300
+
+EXEC cancel_booking(213245, TO_DATE('2026-11-01 00:00', 'YYYY-MM-DD HH24:MI')); -- Output: Booking cancelled. Refunded: 0
 
 --Test Feature 8
 
