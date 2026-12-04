@@ -2,7 +2,7 @@ SET SERVEROUTPUT ON;
 
 -- Sequence for new passenger IDs
 drop sequence passenger_seq;
-create sequence passenger_seq start with 174773;
+create sequence passenger_seq start with 198279;
 
 -- Feature 1: Passenger Registration
 -- Takes the passenger's data and returns the new Passenger ID
