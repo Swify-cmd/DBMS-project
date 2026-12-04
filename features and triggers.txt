@@ -573,7 +573,8 @@ EXEC cancel_booking(213243, TO_DATE('2026-10-31 09:00', 'YYYY-MM-DD HH24:MI')); 
 
 EXEC cancel_booking(213247, TO_DATE('2026-11-01 00:00', 'YYYY-MM-DD HH24:MI')); -- Output: Booking cancelled. Refunded: 300
 
-EXEC cancel_booking(213245, TO_DATE('2026-11-01 00:00', 'YYYY-MM-DD HH24:MI')); -- Output: Booking cancelled. Refunded: 0
+INSERT INTO booking VALUES(213285, 197384, 'F103', 1, DATE '2026-10-20', NULL, 'Reserved');
+EXEC cancel_booking(213285, TO_DATE('2026-11-01 00:00', 'YYYY-MM-DD HH24:MI')); -- Output: Booking cancelled. Refunded: 0
 
 --Test Feature 8
 
